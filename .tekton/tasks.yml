@@ -1,0 +1,50 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: cleanup
+spec:
+  description: This task will clean up a workspace by deleting all the files.
+  workspaces:
+    - name: source
+  steps:
+    - name: remove
+      image: alpine:3.16
+      env:
+        - name: WORKSPACE_SOURCE_PATH
+          value: $(workspaces.source.path)
+      workingDir: $(workspaces.source.path)
+      command: ["/bin/sh", "-c"]
+      args:
+        - |
+          echo "Removing all files from ${WORKSPACE_SOURCE_PATH} ..."
+          if [ "$(ls -A ${WORKSPACE_SOURCE_PATH})" ]; then
+            rm -rf ${WORKSPACE_SOURCE_PATH}/*
+            rm -rf ${WORKSPACE_SOURCE_PATH}/.[!.]*
+          fi
+          echo "Done!"
+---
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: nose
+spec:
+  description: This task will run nosetests on the provided application.
+  workspaces:
+    - name: source
+  params:
+    - name: args
+      description: Arguments to pass to nose
+      type: string
+      default: "-v"
+  steps:
+    - name: nosetests
+      image: python:3.9-slim
+      workingDir: $(workspaces.source.path)
+      command: ["/bin/sh", "-c"]
+      args:
+        - |
+          echo "Installing dependencies..."
+          pip install -r requirements.txt
+          echo "Running nose tests..."
+          nosetests $(params.args)
+          echo "Done!"
